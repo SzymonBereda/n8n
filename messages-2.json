@@ -1,0 +1,456 @@
+{
+  "name": "messages",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d27921ee-fd1e-4e71-8d45-89c12004e360",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=investment+scam&hl=en&gl=US",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "9f1db4cf-b0b9-4dbf-aa2f-18d9dd1e98fb",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=crypto+scam&hl=en&gl=US",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        160
+      ],
+      "id": "d8a9150e-77a2-4880-80ec-2750bc56e43f",
+      "name": "RSS Read1"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=ponzi+scheme&hl=en&gl=US",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -160
+      ],
+      "id": "eb865267-69e0-4e09-b48f-b8e749bb385d",
+      "name": "RSS Read2"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        496,
+        0
+      ],
+      "id": "84915ed1-37dd-43d2-ad86-597ee2ce4dff",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5.4-nano",
+          "mode": "list",
+          "cachedResultName": "GPT-5.4-NANO"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Jesteś researcherem treści dla TikTok kanału o oszustwach finansowych i przestępstwach gospodarczych. Content jest faceless, w formie dialogu między dwiema postaciami (Marek i Klara), długość filmu 45-60 sekund.\n\nOceń tematy z poniższej listy w skali 1-10 pod kątem:\n- \"hook\" (czy pierwsze 3 sekundy zaskoczą widza)\n- czy da się to opowiedzieć jako zwięzłą historię w 45-60s\n- aktualność/timing\n- czy pasuje do formatu dialogowego\n\nZwróć WYŁĄCZNIE top 5 tematów jako poprawny JSON, bez żadnego tekstu przed/po, w formacie:\n[{\"temat\": \"...\", \"ocena\": liczba, \"uzasadnienie\": \"jedno zdanie\"}]\n\nLista tematów:\n{{ $json.title.join(\"\\n\") }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        928,
+        0
+      ],
+      "id": "d315e3b2-2f50-4ce3-b2f4-d599e53e534a",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "97ptGC6w8bQeskzP",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "title"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        704,
+        0
+      ],
+      "id": "20385592-6026-4c38-abac-e580d47e06b9",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1744,
+        192
+      ],
+      "id": "1203eae4-f03c-4809-8614-215715378354",
+      "name": "Send a text message",
+      "webhookId": "ada3fd27-1cbe-4ecb-b800-18bc909d7799",
+      "credentials": {
+        "telegramApi": {
+          "id": "0POUxaMzDtEDJ7pT",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.output[0].content[0].text;\nconst tematy = JSON.parse(rawText);\n\nlet message = \"🎯 Top tematy na dziś:\\n\\n\";\ntematy.forEach((item, index) => {\n  message += `${index + 1}. ${item.temat}\\n`;\n  message += `⭐ Ocena: ${item.ocena}/10\\n`;\n  message += `💡 ${item.uzasadnienie}\\n\\n`;\n});\n\nconst dzisiaj = new Date().toISOString().split('T')[0];\n\nconst rekordyDoZapisu = tematy.map((item, index) => ({\n  json: {\n    numer: index + 1,\n    temat: item.temat,\n    uzasadnienie: item.uzasadnienie,\n    data: dzisiaj,\n    typ: \"zapis\"\n  }\n}));\n\nconst wiadomoscDoTelegrama = {\n  json: { message: message, typ: \"wiadomosc\" }\n};\n\nreturn [wiadomoscDoTelegrama, ...rekordyDoZapisu];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        0
+      ],
+      "id": "3d50b00b-08dc-48b2-9754-11754a25acb6",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "TExJmp2ACfNxYScw",
+          "mode": "list",
+          "cachedResultName": "dzienne_tematy",
+          "cachedResultUrl": "/projects/xmC5HZdKuyMaG5ws/datatables/TExJmp2ACfNxYScw"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "numer": "={{ $json.numer }}",
+            "temat": "={{ $json.temat }}",
+            "uzasadnienie": "={{ $json.uzasadnienie }}",
+            "data": "={{ $json.data }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "numer",
+              "displayName": "numer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "temat",
+              "displayName": "temat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "uzasadnienie",
+              "displayName": "uzasadnienie",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1728,
+        0
+      ],
+      "id": "182a72b4-27de-493d-9921-a854c9de3ec5",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8f3bed33-926f-4c92-b38d-10aea24761e9",
+              "leftValue": "={{ $json.typ }}",
+              "rightValue": "zapis",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        1520,
+        0
+      ],
+      "id": "fe934cb1-93cb-48f3-ab5e-3bf30c59cba4",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "810aecdf-865f-4538-a1bc-f317b7a5f990",
+              "leftValue": "={{ $json.typ }}",
+              "rightValue": "wiadomosc",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        1520,
+        192
+      ],
+      "id": "10ab2a0a-5a03-4eeb-b3ff-797461edb4f5",
+      "name": "Filter1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "RSS Read1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert row": {
+      "main": [
+        []
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3cb1ea99-95f4-4f4c-b253-f622e1fd15db",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "34fe822ffcbcaec02bef5a1d62e5205a361fce0832bad0eca52b6fc539bfd4a4"
+  },
+  "nodeGroups": [],
+  "id": "TMi8fCg7RG97laJw",
+  "tags": []
+}
